@@ -20,42 +20,30 @@ model = YOLO("best.pt")
 def home():
     return {"message": "API running"}
 
-@app.post("/predict_grouped/")
-async def predict_grouped(file: UploadFile = File(...)):
+@app.post("/predict/")
+async def predict(file: UploadFile = File(...)):
     file_path = f"temp_{file.filename}"
 
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    results = model.predict(file_path)
+    results = model.predict(file_path, conf=0.2)
 
-    grouped_teeth = []
+    detections = []
 
     for result in results:
-        boxes = result.boxes.xyxy.cpu().numpy()
-        h, w = result.orig_shape
-
-        normalized_boxes = []
-        for box in boxes:
-            x1, y1, x2, y2 = box
-            normalized_boxes.append([
-                x1 / w,
-                y1 / h,
-                x2 / w,
-                y2 / h
-            ])
-
+        boxes = result.boxes.xyxy.tolist()
         classes = result.boxes.cls.tolist()
 
-        for i, box in enumerate(normalized_boxes):
-            grouped_teeth.append({
-                "tooth_box": box,
-                "problems": [f"class_{int(classes[i])}"]
+        for i, box in enumerate(boxes):
+            detections.append({
+                "box": box,
+                "class": int(classes[i])
             })
 
     os.remove(file_path)
 
-    return {"grouped_teeth": grouped_teeth}
+    return {"detections": detections}
 
 
 PORT = int(os.environ.get("PORT", 8000))
