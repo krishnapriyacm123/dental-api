@@ -32,10 +32,22 @@ async def predict_grouped(file: UploadFile = File(...)):
     grouped_teeth = []
 
     for result in results:
-        boxes = result.boxes.xyxy.tolist()
+        boxes = result.boxes.xyxy.cpu().numpy()
+        h, w = result.orig_shape
+
+        normalized_boxes = []
+        for box in boxes:
+            x1, y1, x2, y2 = box
+            normalized_boxes.append([
+                x1 / w,
+                y1 / h,
+                x2 / w,
+                y2 / h
+            ])
+
         classes = result.boxes.cls.tolist()
 
-        for i, box in enumerate(boxes):
+        for i, box in enumerate(normalized_boxes):
             grouped_teeth.append({
                 "tooth_box": box,
                 "problems": [f"class_{int(classes[i])}"]
